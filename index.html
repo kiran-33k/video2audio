@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en"> <!-- 'dark' class removed -->
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MP4 to MP3 Converter</title>
+    
+    <!-- 1. Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Google Font: Bricolage Grotesque -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
+    
+    <!-- 3. LAME MP3 Encoder Library -->
+    <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+
+    <style>
+        /* Apply the custom font to the entire page */
+        body {
+            font-family: 'Bricolage Grotesque', sans-serif;
+            /* Base background color */
+            background-color: #FFF5E1;
+        }
+
+        /* Custom spinner animation */
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        /* Spinner is no longer used by default, but kept for potential future use */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white; /* Changed */
+            border-radius: 50%;
+            width: 1.5rem; /* 24px */
+            height: 1.5rem; /* 24px */
+            animation: spin 1s linear infinite;
+        }
+
+        /* Style for the "click to browse" link */
+        .file-input-label u {
+            color: #4B0082;
+            font-weight: 600;
+            text-decoration-color: #B76E79;
+            text-underline-offset: 2px;
+            transition: color 0.3s ease;
+        }
+        .file-input-label:hover u {
+            color: #B76E79;
+        }
+
+        /* Calculate min-height to fill screen minus navbar */
+        .main-content {
+            min-height: calc(100vh - 72px); /* 72px is navbar height (p-4 = 1rem * 2 + 2.5rem line height approx) */
+        }
+
+        /* === Bubble Background Styles === */
+        .bubble-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1; /* Place behind content */
+            overflow: hidden; /* Hide bubbles that go outside */
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -150px; /* Start below the screen */
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: rise 25s infinite linear; /* Slower base duration */
+            
+            /* Get properties from inline CSS variables */
+            width: var(--size);
+            height: var(--size);
+            left: var(--left);
+            animation-duration: var(--duration);
+            animation-delay: var(--delay);
+            background-color: var(--color);
+        }
+
+        @keyframes rise {
+            from {
+                transform: translateY(0);
+                opacity: 0.5;
+            }
+            to {
+                transform: translateY(-120vh); /* Move to 120vh above screen */
+                opacity: 0;
+            }
+        }
+        /* === End Bubble Styles === */
+
+        /* === New Progress Bar Style === */
+        #progress-bar {
+            transition: width 0.3s ease-in-out;
+        }
+
+    </style>
+    <!-- Dark mode script removed -->
+</head>
+<body class="text-[#4B0082] bg-[#FFF5E1] transition-colors duration-300">
+
+    <!-- === Bubble Background === -->
+    <div class="bubble-wrapper"> <!-- dark:opacity-25 removed -->
+        <!-- Bubbles use inline CSS variables for randomization - Slower durations -->
+        <div class="bubble" style="--size: 40px; --left: 10%; --duration: 30s; --delay: 0s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 20px; --left: 20%; --duration: 25s; --delay: 0.1s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 60px; --left: 30%; --duration: 35s; --delay: 0.2s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 35px; --left: 40%; --duration: 28s; --delay: 0.3s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 50px; --left: 50%; --duration: 32s; --delay: 0s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 25px; --left: 60%; --duration: 22s; --delay: 0.4s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 45px; --left: 70%; --duration: 40s; --delay: 0.1s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 30px; --left: 80%; --duration: 26s; --delay: 0.5s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 55px; --left: 90%; --duration: 34s; --delay: 0.2s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 20px; --left: 5%; --duration: 38s; --delay: 0.3s; --color: #4B0082;"></div>
+        <!-- Added 10 more bubbles with fast delays and slower durations -->
+        <div class="bubble" style="--size: 25px; --left: 15%; --duration: 28s; --delay: 0.6s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 45px; --left: 25%; --duration: 34s; --delay: 0.7s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 30px; --left: 35%; --duration: 24s; --delay: 0.8s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 50px; --left: 45%; --duration: 38s; --delay: 0.6s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 20px; --left: 55%; --duration: 30s; --delay: 0.7s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 60px; --left: 65%; --duration: 26s; --delay: 0.9s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 35px; --left: 75%; --duration: 32s; --delay: 0.8s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 40px; --left: 85%; --duration: 36s; --delay: 0.6s; --color: #B76E79;"></div>
+        <div class="bubble" style="--size: 28px; --left: 95%; --duration: 24s; --delay: 0.7s; --color: #4B0082;"></div>
+        <div class="bubble" style="--size: 38px; --left: 2%; --duration: 30s; --delay: 0.9s; --color: #B76E79;"></div>
+    </div>
+    <!-- === End Bubble Background === -->
+
+
+    <!-- === Navbar === -->
+    <nav class="bg-[#4B0082] text-[#FFF5E1] p-4 shadow-lg z-20 relative"> <!-- dark: classes removed -->
+        <div class="container mx-auto flex justify-between items-center max-w-md">
+            <!-- Left side: Icon + Logo -->
+            <div class="flex items-center space-x-3">
+                <!-- Menu Icon -->
+                <button id="menu-button" class="text-[#FFF5E1] hover:text-[#B76E79] transition-colors" aria-label="Menu">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+                <!-- Logo/Title - Now a link to refresh -->
+                <a href="/" onclick="event.preventDefault(); location.reload();" class="text-2xl font-bold cursor-pointer" aria-label="Refresh Page">
+                    Video2Audio
+                </a>
+            </div>
+            
+            <!-- Right side (empty, for layout) -->
+            <div></div>
+        </div>
+    </nav>
+    
+    <!-- === Sidebar Menu === -->
+    <div id="sidebar" class="fixed top-0 left-0 w-72 h-full bg-white shadow-2xl z-40
+                        transform -translate-x-full transition-transform duration-300 ease-in-out"> <!-- dark: classes removed -->
+        <div class="p-6 space-y-4">
+            <h2 class="text-2xl font-bold text-[#4B0082]">Settings</h2> <!-- dark: classes removed -->
+            
+            <!-- Theme Toggle Removed -->
+
+            <!-- Menu Links -->
+            <nav class="mt-6">
+                <a href="#" id="about-link" class="flex items-center p-3 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"> <!-- dark: classes removed -->
+                    <svg class="w-5 h-5 mr-3 text-[#B76E79]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                    </svg>
+                    About
+                </a>
+                <a href="#" id="developer-link" class="flex items-center p-3 rounded-lg text-gray-700 hover:bg-gray-100 transition-colors"> <!-- dark: classes removed -->
+                    <svg class="w-5 h-5 mr-3 text-[#B76E79]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Developer
+                </a>
+                <a href="#" class="flex items-center p-3 rounded-lg text-gray-400 cursor-not-allowed transition-colors" aria-disabled="true"> <!-- dark: classes removed -->
+                    <svg class="w-5 h-5 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                    </svg>
+                    Login (Soon)
+                </a>
+            </nav>
+        </div>
+    </div>
+
+    <!-- === Backdrop Overlay === -->
+    <div id="backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 hidden transition-opacity duration-300"></div>
+
+
+    <!-- === About Modal === -->
+    <div id="about-modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11/12 max-w-lg bg-white rounded-2xl shadow-2xl z-50 p-6 hidden"> <!-- dark: classes removed -->
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold text-[#4B0082]">About Video2Audio</h2> <!-- dark: classes removed -->
+            <button id="close-about-modal" class="text-gray-400 hover:text-gray-700"> <!-- dark: classes removed -->
+                <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <!-- Re-verified: overflow-y-hidden is present to remove scrollbar -->
+        <div class="space-y-4 text-gray-700 max-h-[60vh] overflow-y-hidden"> <!-- dark: classes removed -->
+            <p>This tool allows you to quickly extract the audio from a short video file and save it as a high-quality MP3, all directly in your browser.</p>
+            <h3 class="font-bold text-lg text-[#4B0082]">How to Use:</h3> <!-- dark: classes removed -->
+            <ol class="list-decimal list-inside space-y-2">
+                <li><strong>Step 1:</strong> Drag and drop your MP4 file onto the upload area, or click "click to browse" to select a file.</li>
+                <li><strong>Step 2:</strong> The video must be 30 seconds or less. The file name will appear when selected.</li>
+                <li><strong>Step 3:</strong> Click the "Generate MP3" button.</li>
+                <li><strong>Step 4:</strong> The tool will process the video, and your new MP3 file will automatically download to your device.</li>
+            </ol>
+            <!-- Updated security text -->
+            <p class="text-sm font-bold text-[#4B0082]">
+                Your privacy is protected. No files are ever uploaded to any server. All conversion happens 100% securely on your own device.
+            </p>
+        </div>
+    </div>
+
+    <!-- === REDESIGNED Developer Modal === -->
+    <div id="developer-modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11/12 max-w-sm bg-white rounded-2xl shadow-2xl z-50 p-0 hidden"> <!-- Removed padding p-8 -->
+        <div class="relative">
+             <!-- Moved close button to be inside with padding -->
+             <button id="close-developer-modal" class="absolute top-4 right-4 text-gray-400 bg-white/50 backdrop-blur-sm rounded-full p-1 hover:text-gray-700">
+                <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            
+            <!-- Large image at the top -->
+            <img src="/Gemini_Generated_Image_xdlzpkxdlzpkxdlz.png" alt="Developer Photo" class="w-full h-56 object-cover rounded-t-2xl"> <!-- Changed classes -->
+            
+            <!-- Text content below with padding -->
+            <div class="flex flex-col items-center text-center p-8">
+                <h2 class="text-3xl font-bold text-[#4B0082] mt-0">Himakiran Kondasani</h2> <!-- mt-4 removed -->
+                <p class="text-xl text-[#B76E79] font-medium">Software Developer</p>
+                <p class="text-lg text-gray-600 mt-1">Age: 19</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- === NEW Download Complete Modal === -->
+    <div id="download-complete-modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11/12 max-w-sm bg-white rounded-2xl shadow-2xl z-50 p-8 hidden">
+        <div class="flex flex-col items-center text-center">
+            <!-- Success Icon -->
+            <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                <svg class="w-10 h-10 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-[#4B0082] mt-4">Download Complete!</h2>
+            <p class="text-gray-600 mt-2">Your MP3 file has been successfully generated and is downloading to your device.</p>
+            <button id="close-download-modal" class="mt-6 w-full bg-[#4B0082] text-white font-bold py-2 px-6 rounded-lg shadow-lg hover:bg-[#3a0063] transition-colors">
+                OK
+            </button>
+        </div>
+    </div>
+
+
+    <!-- === Main Content Area === -->
+    <main class="flex items-center justify-center main-content p-4 z-10 relative">
+        <!-- Redesigned main container -->
+        <div class="bg-white w-full max-w-md p-6 sm:p-8 rounded-2xl shadow-lg border border-black/5 space-y-6"> <!-- dark: classes removed -->
+            <!-- Header -->
+            <div class="text-center">
+                <h1 class="text-3xl sm:text-4xl font-bold text-[#4B0082]"> <!-- dark: classes removed -->
+                    Video to Audio
+                </h1>
+                <p class="text-base text-[#B76E79] mt-2"> <!-- dark: classes removed -->
+                    Convert 30-second MP4 clips to MP3
+                </p>
+            </div>
+
+            <!-- File Upload Area -->
+            <div>
+                <!-- The actual file input is hidden -->
+                <input type="file" id="video-upload" class="hidden" accept="video/mp4">
+                
+                <!-- Redesigned custom-styled label for the file input -->
+                <label for="video-upload" class="file-input-label flex flex-col items-center justify-center p-8 rounded-lg cursor-pointer text-center space-y-3 bg-[#4B0082]/5 transition-all duration-300 hover:bg-[#4B0082]/10"> <!-- dark: classes removed -->
+                    <!-- New Icon -->
+                    <svg class="w-16 h-16 text-[#B76E79] opacity-70" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.33 0 4.5 4.5 0 01-1.41 8.775H6.75z" />
+                    </svg>
+                      
+                    <p class="font-semibold text-[#4B0082]"> <!-- dark: classes removed -->
+                        Drag & drop your file here
+                    </p>
+                    <!-- **** MODIFICATION 1: File name display **** -->
+                    <p class="text-sm text-gray-500" id="file-name"> <!-- dark: classes removed -->
+                        or <u>click to browse</u> (MP4, Max 30s) <!-- dark: classes removed -->
+                    </p>
+                </label>
+            </div>
+
+            <!-- Redesigned Generate Button -->
+            <button id="generate-button" class="w-full bg-[#B76E79] text-white font-bold py-3 px-6 rounded-lg shadow-lg flex items-center justify-center space-x-2
+                transition-all duration-300 ease-in-out
+                hover:bg-[#a75f6b] hover:shadow-xl
+                focus:outline-none focus:ring-4 focus:ring-[#B76E79]/40
+                disabled:bg-gray-400 disabled:cursor-not-allowed"
+                disabled> <!-- dark: classes removed -->
+                                
+                <!-- Button Text -->
+                <span id="button-text">Generate MP3</span>
+            </button>
+            
+            <!-- NEW Progress Bar Container -->
+            <div id="progress-container" class="hidden space-y-2">
+                <p id="progress-text" class="text-center text-sm font-medium text-[#4B0082]">Starting...</p>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-[#B76E79] h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Status Message Area (for errors) -->
+            <div id="status-message" class="text-center text-sm font-medium p-3 rounded-md hidden">
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- DOM Elements ---
+        const videoUpload = document.getElementById('video-upload');
+        const generateButton = document.getElementById('generate-button');
+        const statusMessage = document.getElementById('status-message');
+        const fileNameDisplay = document.getElementById('file-name');
+        // const spinner = document.getElementById('spinner'); // No longer primary
+        const buttonText = document.getElementById('button-text');
+        // Sidebar & Modals
+        const menuButton = document.getElementById('menu-button');
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('backdrop');
+        const aboutLink = document.getElementById('about-link');
+        const aboutModal = document.getElementById('about-modal');
+        const closeAboutModal = document.getElementById('close-about-modal');
+        const developerLink = document.getElementById('developer-link');
+        const developerModal = document.getElementById('developer-modal');
+        const closeDeveloperModal = document.getElementById('close-developer-modal');
+        // New Progress & Download Modal Elements
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const downloadCompleteModal = document.getElementById('download-complete-modal');
+        const closeDownloadModal = document.getElementById('close-download-modal');
+
+
+        // --- State ---
+        let selectedFile = null;
+        let audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // --- Event Listeners ---
+        videoUpload.addEventListener('change', handleFileSelect);
+        generateButton.addEventListener('click', processVideo);
+        // New UI Listeners
+        menuButton.addEventListener('click', toggleSidebar);
+        backdrop.addEventListener('click', closeAllMenus);
+        aboutLink.addEventListener('click', openAboutModal);
+        closeAboutModal.addEventListener('click', closeAllMenus);
+        developerLink.addEventListener('click', openDeveloperModal);
+        closeDeveloperModal.addEventListener('click', closeAllMenus);
+        closeDownloadModal.addEventListener('click', closeAllMenus);
+
+
+        // --- Theme ---
+        // All theme logic removed. Site defaults to light mode.
+
+
+        // --- Sidebar & Modal Functions ---
+
+        /**
+         * Toggles the sidebar visibility.
+         */
+        function toggleSidebar() {
+            if (sidebar.classList.contains('-translate-x-full')) {
+                // Open sidebar
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                // Close sidebar
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+        
+        /**
+         * Opens the About modal.
+         */
+        function openAboutModal(e) {
+            e.preventDefault();
+            aboutModal.classList.remove('hidden');
+            backdrop.classList.remove('hidden');
+            sidebar.classList.add('-translate-x-full'); // Close sidebar
+        }
+        
+        /**
+         * Opens the Developer modal.
+         */
+        function openDeveloperModal(e) {
+            e.preventDefault();
+            developerModal.classList.remove('hidden');
+            backdrop.classList.remove('hidden');
+            sidebar.classList.add('-translate-x-full'); // Close sidebar
+        }
+        
+        /**
+         * Opens the Download Complete modal.
+         */
+        function openDownloadCompleteModal() {
+            downloadCompleteModal.classList.remove('hidden');
+            backdrop.classList.remove('hidden');
+            sidebar.classList.add('-translate-x-full'); // Close sidebar
+        }
+
+        /**
+         * Closes all open menus (sidebar and modals).
+         */
+        function closeAllMenus() {
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+            aboutModal.classList.add('hidden');
+            developerModal.classList.add('hidden');
+            downloadCompleteModal.classList.add('hidden'); // Also close new modal
+        }
+
+
+        // --- Core Functions ---
+
+        /**
+         * Handles the file selection event.
+         */
+        function handleFileSelect(event) {
+            selectedFile = event.target.files[0];
+            if (selectedFile) {
+                if (selectedFile.type === "video/mp4") {
+                    // **** MODIFICATION 1: Change text on successful upload ****
+                    fileNameDisplay.textContent = "File uploaded successfully!";
+                    fileNameDisplay.classList.add('font-bold', 'text-[#4B0082]');
+                    fileNameDisplay.classList.remove('text-gray-500');
+                    
+                    generateButton.disabled = false;
+                    showMessage('hidden'); // Clear previous messages
+                } else {
+                    // Reset file name text
+                    fileNameDisplay.innerHTML = `or <u>click to browse</u> (MP4, Max 30s)`; // dark: class removed
+                    fileNameDisplay.classList.remove('font-bold', 'text-[#4B0082]');
+                    fileNameDisplay.classList.add('text-gray-500');
+
+                    generateButton.disabled = true;
+                    showMessage("Error: Only .mp4 files are accepted.", "error");
+                    selectedFile = null;
+                }
+            } else {
+                // Reset file name text
+                fileNameDisplay.innerHTML = `or <u>click to browse</u> (MP4, Max 30s)`; // dark: class removed
+                fileNameDisplay.classList.remove('font-bold', 'text-[#4B0082]');
+                fileNameDisplay.classList.add('text-gray-500');
+                
+                generateButton.disabled = true;
+                selectedFile = null;
+            }
+        }
+
+        /**
+         * Main function to process the selected video file.
+         */
+        async function processVideo() {
+            if (!selectedFile) return;
+
+            setLoading(true);
+            showMessage('hidden'); // Clear any previous errors
+
+            try {
+                // 1. Validate video duration
+                updateProgress(10, 'Validating file...');
+                const duration = await getVideoDuration(selectedFile);
+                if (duration > 30.5) { // Add a small buffer
+                    throw new Error("Video must be 30 seconds or less.");
+                }
+
+                // 2. Decode Audio
+                updateProgress(20, 'Decoding audio...');
+                const arrayBuffer = await selectedFile.arrayBuffer();
+                const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+
+                // Check if the audio buffer actually has any audio channels
+                if (audioBuffer.numberOfChannels === 0) {
+                    throw new Error("The video file does not contain an audio track.");
+                }
+
+                // 3. Encode to MP3
+                // Pass a callback function to update progress
+                const mp3Data = encodeToMp3(audioBuffer, (progress) => {
+                    // progress is 0.0 to 1.0. Map it to the 20-90% range.
+                    updateProgress(20 + (progress * 70), 'Encoding MP3...');
+                });
+
+                // 4. Create Blob and Download
+                updateProgress(95, 'Preparing download...');
+                const mp3Blob = new Blob(mp3Data, { type: 'audio/mp3' });
+                
+                const originalFileName = selectedFile.name.replace(/\.[^/.]+$/, "");
+                const downloadUrl = URL.createObjectURL(mp3Blob);
+                
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = `${originalFileName}.mp3`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(downloadUrl);
+                
+                updateProgress(100, 'Download complete!');
+                
+                // Show success modal
+                openDownloadCompleteModal();
+
+            // **** MODIFICATION 2: Improved Error Handling ****
+            } catch (error) {
+                console.error("Conversion failed:", error);
+                let errorMessage;
+                if (error.message && error.message.includes("decodeAudioData")) {
+                    errorMessage = "Error: Could not decode audio. The file may be corrupt or in an unsupported format.";
+                } else if (error.message && error.message.includes("Could not load video metadata")) {
+                    errorMessage = "Error: Could not read video metadata. The file might be corrupt.";
+                } else if (error.message) {
+                    // Show the specific error message if one exists
+                    errorMessage = `Error: ${error.message}`;
+                } else {
+                    // Fallback for unknown errors
+                    errorMessage = "Error: An unknown conversion error occurred.";
+                }
+                showMessage(errorMessage, "error");
+            } finally {
+                // Reset UI after a short delay so user can see "Download complete"
+                setTimeout(() => {
+                    setLoading(false);
+                    updateProgress(0, '');
+                }, 1000); // 1 second delay
+            }
+        }
+
+        /**
+         * Gets the duration of a video file.
+         */
+        function getVideoDuration(file) {
+            return new Promise((resolve, reject) => {
+                const video = document.createElement('video');
+                video.preload = 'metadata';
+                video.onloadedmetadata = () => {
+                    window.URL.revokeObjectURL(video.src);
+                    resolve(video.duration);
+                };
+                video.onerror = (e) => {
+                    reject(new Error("Could not load video metadata."));
+                };
+                video.src = window.URL.createObjectURL(file);
+            });
+        }
+
+        // ==========================================================
+        // ===         *** REWRITTEN CORE FUNCTION *** ===
+        // ==========================================================
+
+        /**
+         * Encodes an AudioBuffer to MP3 using lamejs.
+         * Correctly handles both MONO and STEREO audio.
+         */
+        function encodeToMp3(audioBuffer, progressCallback) {
+            const numChannels = audioBuffer.numberOfChannels;
+            const sampleRate = audioBuffer.sampleRate;
+            const mp3encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, 128); // 128 kbps
+            const mp3Data = [];
+            
+            const sampleBlockSize = 1152; // Standard block size for MP3 encoding
+
+            // Get channel data
+            const leftData = audioBuffer.getChannelData(0);
+            // Only get right data if it's a stereo file
+            const rightData = numChannels > 1 ? audioBuffer.getChannelData(1) : null;
+            const totalSamples = leftData.length;
+            
+            // --- Create PCM buffers ---
+            // These will be reused for each block
+            let pcmLeft, pcmRight;
+            if (numChannels === 1) {
+                pcmLeft = new Int16Array(sampleBlockSize);
+            } else {
+                pcmLeft = new Int16Array(sampleBlockSize);
+                pcmRight = new Int16Array(sampleBlockSize);
+            }
+
+            for (let i = 0; i < totalSamples; i += sampleBlockSize) {
+                
+                // --- Handle the final block, which might be smaller ---
+                const remainingSamples = totalSamples - i;
+                const currentBlockSize = Math.min(remainingSamples, sampleBlockSize);
+
+                const leftChunk = leftData.subarray(i, i + currentBlockSize);
+                
+                if (numChannels === 1) {
+                    // --- MONO PROCESSING ---
+                    
+                    // Use the pre-allocated buffer, or create a new smaller one for the last block
+                    const pcm = (currentBlockSize === sampleBlockSize) ? pcmLeft : new Int16Array(currentBlockSize);
+                    
+                    for (let j = 0; j < currentBlockSize; j++) {
+                        let s = leftChunk[j];
+                        // Clamp values
+                        if (s > 1.0) s = 1.0;
+                        if (s < -1.0) s = -1.0;
+                        pcm[j] = s * 32767.0;
+                    }
+                    
+                    // Pass ONE buffer to the encoder
+                    const mp3buf = mp3encoder.encodeBuffer(pcm);
+                    if (mp3buf.length > 0) {
+                        mp3Data.push(mp3buf);
+                    }
+
+                } else {
+                    // --- STEREO PROCESSING ---
+                    const rightChunk = rightData.subarray(i, i + currentBlockSize);
+
+                    // Use pre-allocated buffers, or create new smaller ones for the last block
+                    const pcmL = (currentBlockSize === sampleBlockSize) ? pcmLeft : new Int16Array(currentBlockSize);
+                    const pcmR = (currentBlockSize === sampleBlockSize) ? pcmRight : new Int16Array(currentBlockSize);
+                    
+                    for (let j = 0; j < currentBlockSize; j++) {
+                        // Left channel
+                        let sL = leftChunk[j];
+                        if (sL > 1.0) sL = 1.0;
+                        if (sL < -1.0) sL = -1.0;
+                        pcmL[j] = sL * 32767.0;
+                        
+                        // Right channel
+                        let sR = rightChunk[j];
+                        if (sR > 1.0) sR = 1.0;
+                        if (sR < -1.0) sR = -1.0;
+                        pcmR[j] = sR * 32767.0;
+                    }
+
+                    // Pass TWO separate buffers to the encoder
+                    const mp3buf = mp3encoder.encodeBuffer(pcmL, pcmR); 
+                    if (mp3buf.length > 0) {
+                        mp3Data.push(mp3buf);
+                    }
+                }
+                
+                // Report progress
+                if (progressCallback) {
+                    progressCallback(i / totalSamples);
+                }
+            }
+            
+            const mp3buf = mp3encoder.flush(); // Flush remaining data
+            if (mp3buf.length > 0) {
+                mp3Data.push(mp3buf);
+            }
+            
+            // Report final progress
+            if (progressCallback) {
+                progressCallback(1.0);
+            }
+
+            return mp3Data;
+        }
+
+        /**
+         * Sets the loading state of the UI.
+         */
+        function setLoading(isLoading) {
+            generateButton.disabled = isLoading;
+            
+            if (isLoading) {
+                generateButton.classList.add('hidden');
+                progressContainer.classList.remove('hidden');
+            } else {
+                generateButton.classList.remove('hidden');
+                progressContainer.classList.add('hidden');
+            }
+        }
+        
+        /**
+         * Updates the progress bar and text.
+         */
+        function updateProgress(percent, message) {
+            const roundedPercent = Math.round(percent);
+            progressText.textContent = `${message} (${roundedPercent}%)`;
+            progressBar.style.width = `${roundedPercent}%`;
+        }
+
+        /**
+         * Displays a status message to the user (now primarily for errors).
+         */
+        function showMessage(message, type) {
+            statusMessage.textContent = message;
+            // Updated class list to remove (all dark: classes are gone)
+            statusMessage.classList.remove('hidden', 'bg-[#4B0082]/10', 'text-[#4B0082]', 'bg-green-100', 'text-green-700', 'bg-[#B76E79]/10', 'text-[#B76E79]');
+
+
+            switch (type) {
+                case 'info':
+                    // Updated info color (dark: classes removed)
+                    statusMessage.classList.add('bg-[#4B0082]/10', 'text-[#4B0082]');
+                    break;
+                case 'success':
+                    // Updated success color (dark: classes removed)
+                    statusMessage.classList.add('bg-green-100', 'text-green-700');
+                    break;
+                case 'error':
+                    // Updated error color (dark: classes removed)
+                    statusMessage.classList.add('bg-[#B76E79]/10', 'text-[#B76E79]'); // Fixed '.../1Gas' typo
+                    break;
+                case 'hidden':
+                default:
+                    statusMessage.classList.add('hidden');
+                    return; // Don't add visible classes
+            }
+            statusMessage.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
+
